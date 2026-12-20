@@ -1,0 +1,60 @@
+
+name: KRX ULTRA Android Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Download source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf automake libtool m4 \
+            build-essential ninja-build \
+            wget unzip zip python3-pip
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.92.0 --profile minimal
+          rustup default 1.92.0
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Install CMake
+        run: |
+          pip install cmake==3.22.1
+
+      - name: Install Android SDK and NDK
+        run: |
+          chmod +x scripts/android/download_android_sdk.sh
+          scripts/android/download_android_sdk.sh
+
+      - name: Build KRX ULTRA
+        run: |
+          chmod +x scripts/android/cmake_android.sh
+          scripts/android/cmake_android.sh arm64 KRXUltra com.krxultra.mobile Release build-android
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KRX-ULTRA-APK
+          path: build-android/*.apk
+          if-no-files-found: error
